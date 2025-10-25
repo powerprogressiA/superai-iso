@@ -1,0 +1,2 @@
+instance-id: superai-iso-$(date +%s)
+local-hostname: superai-workstation

@@ -1,0 +1,91 @@
+#cloud-config
+autoinstall:
+  version: 1
+  
+  # Interactive storage configuration - allows user to customize partitioning
+  interactive-sections:
+    - storage
+  
+  # Early commands run before installation
+  early-commands:
+    - echo "Starting SuperAI ISO installation..."
+  
+  # Identity configuration - can be customized during install
+  identity:
+    hostname: superai-workstation
+    username: superai
+    password: "$6$rounds=4096$saltsalt$HIZYk6rL7VWbMYqKmxGbYq8d0YKgPWPKZ5EqJc3lV3M5p6lGzK1VzHqJKpZzJFq6K8xZJqJL7VWbMYqKmxGbYq."
+    # Default password: superai (change after first login)
+  
+  # Locale and keyboard
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  
+  # Network configuration
+  network:
+    network:
+      version: 2
+      ethernets:
+        all:
+          match:
+            name: "e*"
+          dhcp4: true
+  
+  # SSH configuration
+  ssh:
+    install-server: true
+    allow-pw: true
+  
+  # Package selection
+  packages:
+    - ubuntu-desktop-minimal
+    - build-essential
+    - git
+    - curl
+    - wget
+    - vim
+    - htop
+    - net-tools
+    - openssh-server
+    - ca-certificates
+    - gnupg
+    - lsb-release
+    - software-properties-common
+    - python3
+    - python3-pip
+    - python3-dev
+    - linux-headers-generic
+    - dkms
+  
+  # User data to run after installation
+  user-data:
+    runcmd:
+      - echo "Installation complete, preparing first-boot wizard..."
+      - mkdir -p /opt/superai
+      - chmod 755 /opt/superai
+  
+  # Late commands - copy first-boot wizard
+  late-commands:
+    - curtin in-target --target=/target -- systemctl enable ssh
+    - |
+      cat > /target/etc/systemd/system/superai-first-boot.service <<'EOF'
+      [Unit]
+      Description=SuperAI First Boot Wizard
+      After=network-online.target
+      Wants=network-online.target
+      ConditionPathExists=!/var/lib/superai-first-boot-complete
+      
+      [Service]
+      Type=oneshot
+      ExecStart=/opt/superai/first-boot-wizard.sh
+      ExecStartPost=/bin/touch /var/lib/superai-first-boot-complete
+      StandardOutput=journal+console
+      StandardError=journal+console
+      RemainAfterExit=yes
+      
+      [Install]
+      WantedBy=multi-user.target
+      EOF
+    - curtin in-target --target=/target -- systemctl enable superai-first-boot.service
+    - echo "First boot wizard service enabled"

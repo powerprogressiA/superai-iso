@@ -1,0 +1,60 @@
+# Build artifacts
+iso-build/
+*.iso
+*.img
+
+# Ubuntu ISO downloads
+ubuntu-*.iso
+
+# Checksums (except in releases)
+*.sha256
+*.md5
+
+# Temporary files
+*.tmp
+*.temp
+/tmp/
+
+# OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# IDE files
+.vscode/
+.idea/
+*.iml
+
+# Logs
+*.log
+
+# Node modules (if any)
+node_modules/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+env/
+ENV/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# Keep specific files that should be tracked
+!.github/
+!autoinstall/
+!*.sh
+!*.txt
+!*.md
