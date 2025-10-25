@@ -1,0 +1,188 @@
+name: Build SuperAI Autoinstall ISO
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-22.04
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Free up disk space
+        run: |
+          echo "Disk space before cleanup:"
+          df -h
+          
+          # Remove unnecessary packages to free up space
+          sudo apt-get remove -y '^dotnet-.*' '^llvm-.*' 'php.*' '^mongodb-.*' '^mysql-.*' azure-cli google-chrome-stable firefox powershell mono-devel || true
+          sudo apt-get autoremove -y
+          sudo apt-get clean
+          
+          # Remove large directories
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          
+          echo "Disk space after cleanup:"
+          df -h
+      
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget xorriso genisoimage rsync
+      
+      - name: Make build script executable
+        run: chmod +x build-autoinstall-22.04.sh
+      
+      - name: Build ISO
+        run: |
+          sudo ./build-autoinstall-22.04.sh
+      
+      - name: Check ISO size
+        id: check_size
+        run: |
+          ISO_SIZE=$(stat -c%s "superai-ubuntu-22.04-autoinstall.iso")
+          ISO_SIZE_MB=$((ISO_SIZE / 1024 / 1024))
+          ISO_SIZE_GB=$(echo "scale=2; $ISO_SIZE / 1024 / 1024 / 1024" | bc)
+          
+          echo "ISO size: ${ISO_SIZE_MB}MB (${ISO_SIZE_GB}GB)"
+          echo "iso_size_mb=${ISO_SIZE_MB}" >> $GITHUB_OUTPUT
+          echo "iso_size_gb=${ISO_SIZE_GB}" >> $GITHUB_OUTPUT
+          
+          # Check if under 1GB warning threshold (allow some margin)
+          if [ $ISO_SIZE_MB -gt 1024 ]; then
+            echo "WARNING: ISO size exceeds 1GB!"
+            echo "ISO size: ${ISO_SIZE_GB}GB"
+          fi
+      
+      - name: Generate checksums
+        run: |
+          sha256sum superai-ubuntu-22.04-autoinstall.iso > superai-ubuntu-22.04-autoinstall.iso.sha256
+          md5sum superai-ubuntu-22.04-autoinstall.iso > superai-ubuntu-22.04-autoinstall.iso.md5
+      
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: superai-autoinstall-iso
+          path: |
+            superai-ubuntu-22.04-autoinstall.iso
+            superai-ubuntu-22.04-autoinstall.iso.sha256
+            superai-ubuntu-22.04-autoinstall.iso.md5
+          retention-days: 30
+      
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            superai-ubuntu-22.04-autoinstall.iso
+            superai-ubuntu-22.04-autoinstall.iso.sha256
+            superai-ubuntu-22.04-autoinstall.iso.md5
+          body: |
+            # SuperAI Ubuntu 22.04 Autoinstall ISO
+            
+            ## ISO Information
+            - **Ubuntu Version**: 22.04 LTS
+            - **ISO Size**: ${{ steps.check_size.outputs.iso_size_gb }}GB
+            - **Installation Type**: Autoinstall with interactive storage configuration
+            
+            ## Features
+            - ✅ Ubuntu 22.04 LTS base
+            - ✅ Nocloud autoinstall seed (interactive storage partitioning)
+            - ✅ First-boot hardware-aware wizard
+            - ✅ Automatic GPU detection (NVIDIA/AMD/Intel)
+            - ✅ NVIDIA driver and CUDA installation (when NVIDIA GPU detected)
+            - ✅ Docker with NVIDIA Container Toolkit support
+            - ✅ Python ML stack (PyTorch, TensorFlow, Transformers)
+            - ✅ LLM tools (Ollama, LangChain, LlamaIndex)
+            - ✅ Vision/Speech tools (OpenCV, Whisper, TTS)
+            - ✅ code-server (VS Code in browser)
+            - ✅ Development tools (Node.js, Go, Rust)
+            
+            ## Installation Instructions
+            
+            ### USB Boot
+            ```bash
+            # Linux/macOS
+            sudo dd if=superai-ubuntu-22.04-autoinstall.iso of=/dev/sdX bs=4M status=progress
+            
+            # Windows (use Rufus or similar tool)
+            ```
+            
+            ### VM Installation
+            ```bash
+            # QEMU
+            qemu-system-x86_64 -cdrom superai-ubuntu-22.04-autoinstall.iso -m 4G -boot d
+            
+            # VirtualBox/VMware: Mount ISO and boot
+            ```
+            
+            ## Default Credentials
+            - **Username**: superai
+            - **Password**: superai
+            
+            ⚠️ **IMPORTANT**: Change the default password immediately after first login!
+            
+            ## Post-Installation
+            
+            After installation and first boot:
+            1. The hardware wizard runs automatically
+            2. Packages and tools are installed based on detected hardware
+            3. **Reboot required** after wizard completes (for GPU drivers)
+            4. Access code-server at http://localhost:8080 (use SSH tunnel for remote access)
+            5. Password saved to: `~/.config/code-server/password.txt`
+            6. Start JupyterLab: `/opt/superai/start-jupyter.sh`
+            
+            ## Checksums
+            
+            Verify the download integrity:
+            ```bash
+            # SHA256
+            sha256sum -c superai-ubuntu-22.04-autoinstall.iso.sha256
+            
+            # MD5
+            md5sum -c superai-ubuntu-22.04-autoinstall.iso.md5
+            ```
+            
+            ## System Requirements
+            
+            **Minimum**:
+            - 2 CPU cores
+            - 4GB RAM
+            - 25GB disk space
+            - Internet connection (for first-boot wizard)
+            
+            **Recommended**:
+            - 4+ CPU cores
+            - 16GB+ RAM
+            - 100GB+ SSD/NVMe storage
+            - NVIDIA GPU with 8GB+ VRAM
+            - Gigabit internet connection
+            
+            ## Notes
+            
+            - Storage configuration is **interactive** during installation
+            - First-boot wizard requires internet connection
+            - Large model weights are NOT included (downloaded as needed)
+            - GPU drivers installed automatically when NVIDIA GPU detected
+            
+            ## Support
+            
+            For issues, please check:
+            - Installation logs: `/var/log/superai-first-boot.log`
+            - Setup guide: `/opt/superai/README.txt`
+            - GitHub Issues: [Report a problem](https://github.com/${{ github.repository }}/issues)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
