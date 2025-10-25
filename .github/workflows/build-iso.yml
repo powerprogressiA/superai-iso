@@ -141,8 +141,9 @@ jobs:
             1. The hardware wizard runs automatically
             2. Packages and tools are installed based on detected hardware
             3. **Reboot required** after wizard completes (for GPU drivers)
-            4. Access code-server at http://localhost:8080 (password: superai)
-            5. Start JupyterLab: `/opt/superai/start-jupyter.sh`
+            4. Access code-server at http://localhost:8080 (use SSH tunnel for remote access)
+            5. Password saved to: `~/.config/code-server/password.txt`
+            6. Start JupyterLab: `/opt/superai/start-jupyter.sh`
             
             ## Checksums
             

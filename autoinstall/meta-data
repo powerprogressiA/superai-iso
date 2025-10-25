@@ -1,2 +1,2 @@
-instance-id: superai-iso-$(date +%s)
+instance-id: superai-iso-nocloud-001
 local-hostname: superai-workstation

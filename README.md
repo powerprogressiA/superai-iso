@@ -97,7 +97,7 @@ qemu-system-x86_64 \
 
 ## Default Credentials
 
-⚠️ **Default credentials (MUST be changed after first login):**
+⚠️ **Default credentials (MUST be changed immediately after first login):**
 - **Username:** `superai`
 - **Password:** `superai`
 
@@ -106,15 +106,24 @@ qemu-system-x86_64 \
 passwd
 ```
 
+**code-server password:**
+- Automatically generated during first-boot
+- Saved to: `~/.config/code-server/password.txt`
+- View with: `cat ~/.config/code-server/password.txt`
+
 ## Post-Installation
 
 ### Installed Services
 
 **code-server (VS Code in browser):**
 ```bash
-# Access at: http://localhost:8080
-# Default password: superai
-# Config: ~/.config/code-server/config.yaml
+# Access at: http://localhost:8080 (only accessible via localhost)
+# Password is auto-generated and saved to: ~/.config/code-server/password.txt
+# View password: cat ~/.config/code-server/password.txt
+
+# To access remotely, use SSH port forwarding:
+ssh -L 8080:localhost:8080 superai@your-server-ip
+# Then access: http://localhost:8080 on your local machine
 ```
 
 **JupyterLab:**
@@ -319,25 +328,31 @@ nvidia-smi
 
 1. **Change default passwords** immediately:
    - System user password: `passwd`
-   - code-server password: Edit `~/.config/code-server/config.yaml`
+   - code-server password: Auto-generated, stored in `~/.config/code-server/password.txt`
 
-2. **Configure firewall** if exposed to internet:
+2. **code-server security:**
+   - Bound to localhost (127.0.0.1) by default for security
+   - Only accessible locally or via SSH tunnel
+   - To access remotely: `ssh -L 8080:localhost:8080 superai@server-ip`
+   - DO NOT expose directly to the internet without additional security
+
+3. **Configure firewall** if exposed to internet:
    ```bash
    sudo ufw allow ssh
-   sudo ufw allow 8080/tcp  # code-server
-   sudo ufw allow 8888/tcp  # jupyter
+   sudo ufw allow 8888/tcp  # jupyter (if needed externally)
    sudo ufw enable
    ```
 
-3. **Update system** regularly:
+4. **Update system** regularly:
    ```bash
    sudo apt update && sudo apt upgrade -y
    ```
 
-4. **Secure services** exposed on network:
+5. **Secure services** exposed on network:
    - Use strong passwords
    - Enable HTTPS/TLS
    - Restrict access by IP if possible
+   - Use SSH keys instead of passwords for SSH access
 
 ## Contributing
 

@@ -223,7 +223,8 @@ build_iso() {
     rm -f "$OUTPUT_ISO_NAME"
     
     # Use xorriso to create bootable ISO
-    xorriso -as mkisofs \
+    # Note: We filter verbose output but preserve errors
+    if ! xorriso -as mkisofs \
         -r -V "SuperAI Ubuntu 22.04" \
         -o "$OUTPUT_ISO_NAME" \
         -J -l \
@@ -238,10 +239,17 @@ build_iso() {
         -no-emul-boot \
         -append_partition 2 0xef "$EXTRACT_DIR/boot/grub/efi.img" \
         -partition_cyl_align all \
-        "$EXTRACT_DIR" 2>&1 | grep -v "xorriso : UPDATE" | grep -v "xorriso : NOTE" || {
-        log_error "Failed to build ISO"
+        "$EXTRACT_DIR" 2>&1 | tee /tmp/xorriso.log | grep -v "xorriso : UPDATE" | grep -v "xorriso : NOTE"; then
+        log_error "Failed to build ISO. Check /tmp/xorriso.log for details"
+        cat /tmp/xorriso.log
         exit 1
-    }
+    fi
+    
+    # Verify ISO was created
+    if [ ! -f "$OUTPUT_ISO_NAME" ]; then
+        log_error "ISO file not created"
+        exit 1
+    fi
     
     log_info "ISO build complete: $OUTPUT_ISO_NAME"
 }

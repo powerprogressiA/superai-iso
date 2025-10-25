@@ -166,6 +166,11 @@ install_nvidia_drivers() {
     # Install cuDNN (for deep learning)
     log "CUDA installation complete. cuDNN can be installed separately if needed."
     
+    # Verify CUDA installation
+    if ! command -v nvcc &> /dev/null; then
+        log "WARNING: CUDA installation may have failed. nvcc not found in PATH."
+    fi
+    
     print_success "NVIDIA drivers and CUDA installed. Reboot required to activate."
 }
 
@@ -233,7 +238,19 @@ install_python_ml_stack() {
     # Install PyTorch or TensorFlow based on GPU
     if [ "$GPU_VENDOR" = "nvidia" ]; then
         log "Installing PyTorch with CUDA support..."
-        python3 -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+        # Detect CUDA version if possible, fallback to CUDA 12.1
+        CUDA_VERSION="cu121"
+        if command -v nvcc &> /dev/null; then
+            CUDA_VER=$(nvcc --version | grep "release" | awk '{print $5}' | cut -d',' -f1)
+            log "Detected CUDA version: $CUDA_VER"
+            # Map CUDA version to PyTorch variant (simplified)
+            case "$CUDA_VER" in
+                12.*) CUDA_VERSION="cu121" ;;
+                11.*) CUDA_VERSION="cu118" ;;
+                *) CUDA_VERSION="cu121" ;;
+            esac
+        fi
+        python3 -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/${CUDA_VERSION}
         
         log "Installing TensorFlow with GPU support..."
         python3 -m pip install tensorflow[and-cuda]
@@ -341,14 +358,18 @@ install_code_server() {
     log "Downloading and installing code-server..."
     curl -fsSL https://code-server.dev/install.sh | sh
     
+    # Generate a random password for code-server
+    log "Generating secure password for code-server..."
+    CODE_SERVER_PASSWORD=$(openssl rand -base64 24)
+    
     # Create systemd service
     log "Creating code-server systemd service..."
     mkdir -p /home/superai/.config/code-server
     
     cat > /home/superai/.config/code-server/config.yaml <<EOF
-bind-addr: 0.0.0.0:8080
+bind-addr: 127.0.0.1:8080
 auth: password
-password: superai
+password: ${CODE_SERVER_PASSWORD}
 cert: false
 EOF
     
@@ -363,7 +384,7 @@ After=network.target
 Type=exec
 User=superai
 Environment="PATH=/usr/local/bin:/usr/bin:/bin"
-ExecStart=/usr/bin/code-server --bind-addr 0.0.0.0:8080 --auth password
+ExecStart=/usr/bin/code-server --bind-addr 127.0.0.1:8080 --auth password
 Restart=always
 
 [Install]
@@ -374,8 +395,14 @@ EOF
     systemctl enable code-server
     systemctl start code-server
     
-    print_success "code-server installed and running on port 8080"
-    print_info "Default password: superai (change in ~/.config/code-server/config.yaml)"
+    # Save password to a file
+    echo "$CODE_SERVER_PASSWORD" > /home/superai/.config/code-server/password.txt
+    chown superai:superai /home/superai/.config/code-server/password.txt
+    chmod 600 /home/superai/.config/code-server/password.txt
+    
+    print_success "code-server installed and running on localhost:8080"
+    print_info "Password saved to: ~/.config/code-server/password.txt"
+    print_warning "To access remotely, use SSH port forwarding: ssh -L 8080:localhost:8080 user@host"
 }
 
 install_development_tools() {
@@ -538,16 +565,18 @@ Hardware Summary:
 
 Installed Services:
 - Docker (with GPU support if applicable)
-- code-server: http://localhost:8080 (password: superai)
+- code-server: http://localhost:8080 (password in ~/.config/code-server/password.txt)
 - Ollama: Local LLM serving
 - JupyterLab: Run with ./start-jupyter.sh
 
 Quick Start:
 1. Change default password: passwd
-2. Start JupyterLab: $SUPERAI_DIR/start-jupyter.sh
-3. Access code-server: http://your-ip:8080
-4. Run local LLM: ollama run llama2
-5. Test GPU: nvidia-smi (if NVIDIA GPU)
+2. View code-server password: cat ~/.config/code-server/password.txt
+3. Access code-server locally at http://localhost:8080
+4. For remote access: ssh -L 8080:localhost:8080 superai@server-ip
+5. Start JupyterLab: $SUPERAI_DIR/start-jupyter.sh
+6. Run local LLM: ollama run llama2
+7. Test GPU: nvidia-smi (if NVIDIA GPU)
 
 Python Packages Installed:
 - PyTorch / TensorFlow (with GPU support if applicable)
@@ -559,7 +588,8 @@ Next Steps:
 - Update system: sudo apt update && sudo apt upgrade
 - Install additional models as needed
 - Configure firewall if exposed to internet
-- Change all default passwords
+- Change default user password
+- Consider enabling SSH key authentication
 
 For more information, see: /var/log/superai-first-boot.log
 EOF

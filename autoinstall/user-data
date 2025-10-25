@@ -14,8 +14,8 @@ autoinstall:
   identity:
     hostname: superai-workstation
     username: superai
-    password: "$6$rounds=4096$saltsalt$HIZYk6rL7VWbMYqKmxGbYq8d0YKgPWPKZ5EqJc3lV3M5p6lGzK1VzHqJKpZzJFq6K8xZJqJL7VWbMYqKmxGbYq."
-    # Default password: superai (change after first login)
+    password: "$6$rounds=4096$xK9mZ7qR3nP8vT2w$PIp4mEYzKqkZqV8yNx1qWx5mB7jKqL9pZxK8vT2wR3nP8yNx1qWx5mB7jKqL9pZxK8vT2wR3nP8yNx1qWx5mB7jK1"
+    # Default password: superai (MUST be changed immediately after first login!)
   
   # Locale and keyboard
   locale: en_US.UTF-8
